@@ -32,7 +32,7 @@
     "@supschema/core": "workspace:*",
     "@supschema/model-types": "workspace:*",
     "@supschema/ts-infer": "workspace:*",
-    "remeda": "^2.39.0"
+    "remeda": "^2.62.4"
   },
   "optionalDependencies": {
     "@supschema/common-types": "workspace:*"

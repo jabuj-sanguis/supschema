@@ -19,7 +19,7 @@
     "@supschema/codegen-utils": "workspace:*",
     "@supschema/core": "workspace:*",
     "@supschema/json-schema": "workspace:*",
-    "remeda": "^2.39.0"
+    "remeda": "^2.62.4"
   },
   "optionalDependencies": {
     "@supschema/common-types": "workspace:*"

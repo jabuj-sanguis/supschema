@@ -5,4 +5,8 @@ export default defineConfig({
     typeAware: true,
     typeCheck: true,
   },
+  rules: {
+    // `{ left: _, ...rest }` leaves a property out
+    'no-unused-vars': ['warn', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
+  },
 });

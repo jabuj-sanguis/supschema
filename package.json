@@ -27,10 +27,10 @@
     "buildAndPublish": "pnpm build && pnpm -r publish"
   },
   "devDependencies": {
-    "@types/node": "^26.1.1",
-    "oxlint": "^1.73.0",
-    "oxlint-tsgolint": "^0.24.0",
+    "@types/node": "^26.6.12",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2"
   }
 }

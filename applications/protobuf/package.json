@@ -18,10 +18,10 @@
   "dependencies": {
     "@supschema/codegen-utils": "workspace:*",
     "@supschema/core": "workspace:*",
-    "@vue/reactivity": "^3.5.39",
-    "protobufjs": "^8.7.0",
-    "protobufjs-cli": "^2.6.0",
-    "remeda": "^2.39.0"
+    "@vue/reactivity": "^3.5.47",
+    "protobufjs": "^8.8.1",
+    "protobufjs-cli": "^2.7.1",
+    "remeda": "^2.62.4"
   },
   "optionalDependencies": {
     "@supschema/common-types": "workspace:*"

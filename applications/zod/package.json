@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@supschema/core": "workspace:*",
-    "remeda": "^2.39.0"
+    "remeda": "^2.62.4"
   },
   "optionalDependencies": {
     "@supschema/common-types": "workspace:*"

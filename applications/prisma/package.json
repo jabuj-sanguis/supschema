@@ -20,8 +20,8 @@
     "@supschema/codegen-utils": "workspace:*",
     "@supschema/core": "workspace:*",
     "@supschema/model-types": "workspace:*",
-    "@vue/reactivity": "^3.5.39",
-    "remeda": "^2.39.0"
+    "@vue/reactivity": "^3.5.47",
+    "remeda": "^2.62.4"
   },
   "optionalDependencies": {
     "@supschema/common-types": "workspace:*"
@@ -33,6 +33,6 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "@prisma/internals": "^7.8.0"
+    "@prisma/internals": "^7.10.1"
   }
 }

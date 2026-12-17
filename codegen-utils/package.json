@@ -16,13 +16,13 @@
     }
   },
   "dependencies": {
-    "@alloy-js/core": "^0.24.1",
-    "@alloy-js/typescript": "^0.24.0",
+    "@alloy-js/core": "^0.26.0",
+    "@alloy-js/typescript": "^0.26.0",
     "@supschema/core": "workspace:*",
-    "remeda": "^2.39.0"
+    "remeda": "^2.62.4"
   },
   "optionalDependencies": {
-    "@vue/reactivity": "^3.5.39"
+    "@vue/reactivity": "^3.5.47"
   },
   "author": "Alexey Balekhov <alexeybalekhov@gmail.com>",
   "repository": {
