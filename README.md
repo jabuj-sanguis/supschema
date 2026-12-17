@@ -148,6 +148,7 @@ The project is still in an early proof-of-concept stage. The core part is usable
 - `applications/` – format-specific integrations such as OpenAPI, JSON Schema, and Protobuf
 - `schema-serialization/` – utilities for serializing schemas
 - `self-source/` – utilities for regenerating schema source code for reuse in different runtimes (codegen, server and browser)
+- `vite/` – a Vite plugin that generates files from schemas before the build and again in the dev server when they change
 
 ## Contribution
 

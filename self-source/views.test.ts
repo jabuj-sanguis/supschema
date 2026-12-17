@@ -38,14 +38,14 @@ const modules = {
 };
 const views = { public: [], admin: ['admin'], partner: ['partner'] };
 
-const files = generateViewFilesOutput(modules, views, {
-  fileName: (module, view) => `${module}.${view}.gen.ts`,
+const { files, clean } = generateViewFilesOutput(modules, views, {
+  fileName: '{module}.{view}.gen.ts',
   importPathGetter: testPathGetter,
 });
-const file = (path: string) => files.find((f) => f.path === path)?.contents;
+const file = (path: string) => files[path];
 
 it('writes a file per module and view with schemas', () => {
-  expect(files.map((f) => f.path)).toEqual([
+  expect(Object.keys(files)).toEqual([
     'transport.public.gen.ts',
     'requests/request.public.gen.ts',
     'transport.admin.gen.ts',
@@ -101,7 +101,7 @@ it('re-exports a view shared with a narrower view from its file, never the other
 export { TransportStatus as RequestStatus } from "../transport.public.gen.js";
 `);
   // A view never imports a file of a view that sees more, or of a view of other realms
-  for (const { path, contents } of files) {
+  for (const [path, contents] of Object.entries(files)) {
     if (path.includes('.public.')) expect(contents).not.toMatch(/admin|partner/);
     if (path.includes('.admin.')) expect(contents).not.toMatch(/partner/);
     if (path.includes('.partner.')) expect(contents).not.toMatch(/admin/);
@@ -131,16 +131,47 @@ export const Request = Object(
 
 it('writes the same files for absolute paths', () => {
   const absolute = generateViewFilesOutput(modules, views, {
-    fileName: (module, view) => `/project/src/${module}.${view}.gen.ts`,
+    fileName: '/project/src/{module}.{view}.gen.ts',
     importPathGetter: testPathGetter,
   });
-  expect(absolute).toEqual(files.map(({ path, contents }) => ({ path: `/project/src/${path}`, contents })));
+  expect(absolute.files).toEqual(
+    Object.fromEntries(Object.entries(files).map(([path, contents]) => [`/project/src/${path}`, contents])),
+  );
+  expect(absolute.clean!.dir).toBe('/project/src');
 });
 
 it('throws for a visible field none of whose fields is visible, with its path', () => {
   const Hidden = S.Object({ phone: S.String().$expose('admin') });
   const Order = Model({ name: 'O', key: ['id'] }, { id: S.Int32().$expose(), contact: S.Array(Hidden).$expose() });
-  expect(() => generateViewFilesOutput({ m: { Order } }, { public: [] }, { fileName: (m) => m })).toThrow(
+  expect(() => generateViewFilesOutput({ m: { Order } }, { public: [] }, { fileName: '{module}.{view}.ts' })).toThrow(
     'Order.contact: visible, but none of its fields is',
+  );
+});
+
+it('tells the generated files by the template of their names', () => {
+  expect(clean!.dir).toBe('.');
+  for (const path of ['transport.public.gen.ts', 'requests/request.admin.gen.ts', 'removed.partner.gen.ts']) {
+    expect(clean!.isGenerated(path)).toBe(true);
+  }
+  for (const path of ['transport.ts', 'transport.other.gen.ts', 'transport.public.ts', '.public.gen.ts']) {
+    expect(clean!.isGenerated(path)).toBe(false);
+  }
+
+  const { files, clean: nested } = generateViewFilesOutput(
+    { transport: { TransportStatus } },
+    { public: [] },
+    {
+      fileName: 'src/views/{view}/{module}.ts',
+    },
+  );
+  expect(Object.keys(files)).toEqual(['src/views/public/transport.ts']);
+  expect(nested!.dir).toBe('src/views');
+  expect(nested!.isGenerated('public/requests/request.ts')).toBe(true);
+  expect(nested!.isGenerated('admin/request.ts')).toBe(false);
+});
+
+it('needs both placeholders in the file name', () => {
+  expect(() => generateViewFilesOutput({}, { public: [] }, { fileName: 'src/{module}.ts' })).toThrow(
+    'fileName src/{module}.ts: {view} missing',
   );
 });

@@ -1,15 +1,20 @@
 import { Schema, SchemaPathGetter } from '@supschema/core';
+import type { GeneratedFiles } from '@supschema/codegen-utils/fs.js';
 import { DataValue } from '@supschema/common-types/DataValue.js';
 import { accessView, isEmptied } from './accessView.js';
 import { generateSelfSourceFilesOutput } from './index.js';
 
 export interface ViewFilesOptions {
-  /** The path of the file of a module's view, e.g. `${module}.${view}.gen.ts` */
-  fileName: (module: string, view: string) => string;
+  /**
+   * The path of the file of a module's view with `{module}` and `{view}`, e.g. `src/domain/{module}.{view}.gen.ts`.
+   * Also tells the generated files: those in its directory before the first placeholder that match it with one of the
+   * views, so the files of a removed module can be removed (`writeFiles`)
+   */
+  fileName: string;
   importPathGetter?: SchemaPathGetter;
 }
 
-export interface ViewFile {
+interface File {
   path: string;
   contents: string;
 }
@@ -26,14 +31,19 @@ interface Declaration {
  *
  * A schema shared with a narrower view, one whose realms are a subset of this view's, is declared in the narrower
  * view's file and re-exported, never the other way round: the files of a view never import a file of a view that sees
- * more. A file without schemas isn't produced. Writing, formatting and headers are left to the caller.
+ * more. A file without schemas isn't produced. Writing (`writeFiles` with the output's `clean`), formatting and headers
+ * are left to the caller.
  */
 export const generateViewFilesOutput = (
   modules: Record<string, Record<string, unknown>>,
   viewRealms: Record<string, readonly string[]>,
   options: ViewFilesOptions,
-): ViewFile[] => {
+): GeneratedFiles => {
   const views = Object.entries(viewRealms);
+  const fileName = fileNameTemplate(
+    options.fileName,
+    views.map(([view]) => view),
+  );
   const realms = views.map(([, r]) => new Set(r));
   // The exports of every module as the view sees them: [file, [[name, schema]]]
   const viewExports = views.map(([view, shown]) =>
@@ -44,7 +54,7 @@ export const generateViewFilesOutput = (
         const schema = accessView(value, shown, { name });
         if (!isEmptied(value, schema)) schemas.push([name, schema]);
       }
-      return [options.fileName(module, view), schemas] as const;
+      return [fileName.path(module, view), schemas] as const;
     }),
   );
   // Narrower views first; of views with the same realms the earlier key counts as narrower
@@ -52,7 +62,7 @@ export const generateViewFilesOutput = (
   const isNarrower = (a: number, b: number) =>
     [...realms[a]!].every((r) => realms[b]!.has(r)) && (realms[a]!.size < realms[b]!.size || a <= b);
 
-  return views.flatMap((_, current) => {
+  const output = views.flatMap((_, current): File[] => {
     // A render of this view's files and the narrower views' files they may import from. A schema is declared once
     // in it: by the narrowest view having it, which declares it in its own render too
     const declarations = new Map<Schema, Declaration>();
@@ -99,6 +109,7 @@ export const generateViewFilesOutput = (
       return [{ path: file, contents: [...exports, ...(own ? [own] : [])].join('\n') + (own ? '' : '\n') }];
     });
   });
+  return { files: Object.fromEntries(output.map((f) => [f.path, f.contents])), clean: fileName.clean };
 };
 
 interface OutputNode {
@@ -106,7 +117,7 @@ interface OutputNode {
   contents?: unknown;
 }
 
-const collectFiles = (node: OutputNode): ViewFile[] =>
+const collectFiles = (node: OutputNode): File[] =>
   typeof node.contents === 'string'
     ? [{ path: node.path, contents: node.contents }]
     : Array.isArray(node.contents)
@@ -130,4 +141,27 @@ const importSpecifier = (from: string, to: string) => {
   while (common < fromDir.length && common < target.length - 1 && fromDir[common] === target[common]) common++;
   const path = [...fromDir.slice(common).map(() => '..'), ...target.slice(common)].join('/');
   return (path.startsWith('.') ? path : `./${path}`).replace(/\.([mc]?)tsx?$/, '.$1js');
+};
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The paths of a template with `{module}` and `{view}`, and which files below its directory are of it */
+const fileNameTemplate = (template: string, views: string[]) => {
+  for (const placeholder of ['{module}', '{view}']) {
+    if (!template.includes(placeholder)) throw new Error(`fileName ${template}: ${placeholder} missing`);
+  }
+  const first = template.search(/\{(module|view)\}/);
+  const slash = template.lastIndexOf('/', first);
+  const below = template.slice(slash + 1);
+  const pattern = below
+    .split(/(\{module\}|\{view\})/)
+    .map((part) =>
+      part === '{module}' ? '.+' : part === '{view}' ? `(?:${views.map(escapeRegExp).join('|')})` : escapeRegExp(part),
+    )
+    .join('');
+  const matcher = new RegExp(`^${pattern}$`);
+  return {
+    path: (module: string, view: string) => template.replaceAll('{module}', module).replaceAll('{view}', view),
+    clean: { dir: slash < 0 ? '.' : template.slice(0, slash), isGenerated: (path: string) => matcher.test(path) },
+  };
 };

@@ -6,6 +6,7 @@ packages:
   - applications/*
   - schema-serialization
   - self-source
+  - vite
 allowBuilds:
   '@prisma/engines': true
   esbuild: true

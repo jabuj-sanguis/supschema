@@ -15,7 +15,8 @@
     "model-types",
     "applications/*",
     "schema-serialization",
-    "self-source"
+    "self-source",
+    "vite"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
