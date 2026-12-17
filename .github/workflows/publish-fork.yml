@@ -1,0 +1,30 @@
+# Publishes the packages of this fork to GitHub Packages as @<owner>/supschema-*, e.g. for the tag fork-v0.1.0 as
+# version 0.1.0 (scripts/publish-fork.mjs): git tag fork-v0.1.0 && git push fork fork-v0.1.0
+name: Publish fork packages
+
+on:
+  push:
+    tags: ['fork-v*']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+      - run: node scripts/publish-fork.mjs "$GITHUB_REPOSITORY_OWNER" "${GITHUB_REF_NAME#fork-v}"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
