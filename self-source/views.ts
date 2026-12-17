@@ -76,8 +76,17 @@ export const generateViewFilesOutput = (
       }
     }
 
+    // alloy writes paths relative to its output, e.g. without the leading `/` of an absolute path: rendered below
+    // the files' common directory and back
+    const base = commonDirectory(Object.keys(files));
+    const below = Object.fromEntries(
+      Object.entries(files).map(([file, schemas]) => [file.slice(base.length), schemas]),
+    );
     const rendered = new Map(
-      collectFiles(generateSelfSourceFilesOutput(files, options.importPathGetter)).map((f) => [f.path, f.contents]),
+      collectFiles(generateSelfSourceFilesOutput(below, options.importPathGetter)).map((f) => [
+        base + f.path,
+        f.contents,
+      ]),
     );
     return viewExports[current]!.flatMap(([file]) => {
       const own = file in files ? rendered.get(file) : undefined;
@@ -103,6 +112,15 @@ const collectFiles = (node: OutputNode): ViewFile[] =>
     : Array.isArray(node.contents)
       ? node.contents.flatMap(collectFiles)
       : [];
+
+/** The longest directory all the paths are in, with a trailing `/`, or `''` */
+const commonDirectory = (paths: string[]) => {
+  const dirs = paths.map((path) => path.split('/').slice(0, -1));
+  const common = dirs[0] ?? [];
+  let length = 0;
+  while (length < common.length && dirs.every((dir) => dir[length] === common[length])) length++;
+  return length ? common.slice(0, length).join('/') + '/' : '';
+};
 
 /** The relative path of `to` from `from`'s directory, with the extension of the emitted JavaScript */
 const importSpecifier = (from: string, to: string) => {

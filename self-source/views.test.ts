@@ -129,6 +129,14 @@ export const Request = Object(
 `);
 });
 
+it('writes the same files for absolute paths', () => {
+  const absolute = generateViewFilesOutput(modules, views, {
+    fileName: (module, view) => `/project/src/${module}.${view}.gen.ts`,
+    importPathGetter: testPathGetter,
+  });
+  expect(absolute).toEqual(files.map(({ path, contents }) => ({ path: `/project/src/${path}`, contents })));
+});
+
 it('throws for a visible field none of whose fields is visible, with its path', () => {
   const Hidden = S.Object({ phone: S.String().$expose('admin') });
   const Order = Model({ name: 'O', key: ['id'] }, { id: S.Int32().$expose(), contact: S.Array(Hidden).$expose() });
