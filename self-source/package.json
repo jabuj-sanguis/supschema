@@ -19,9 +19,7 @@
     "@supschema/codegen-utils": "workspace:*",
     "@supschema/core": "workspace:*",
     "@alloy-js/core": "^0.24.1",
-    "@alloy-js/typescript": "^0.24.0"
-  },
-  "devDependencies": {
+    "@alloy-js/typescript": "^0.24.0",
     "@supschema/common-types": "workspace:*",
     "@supschema/model-types": "workspace:*"
   },

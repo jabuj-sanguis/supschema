@@ -19,13 +19,19 @@ it('basic schema', () => {
     path: './',
     contents: [
       {
-        filetype: 'typescript',
-        kind: 'file',
-        path,
-        contents: `import Schema from "@supschema/core/Schema";
+        kind: 'directory',
+        path: 'test',
+        contents: [
+          {
+            filetype: 'typescript',
+            kind: 'file',
+            path,
+            contents: `import Schema from "@supschema/core/Schema";
 
 export const Basic = Schema();
 `,
+          },
+        ],
       },
     ],
   });
@@ -33,7 +39,7 @@ export const Basic = Schema();
 
 it('nested schema values', async () => {
   const schema = Schema({ foo: 'bar', nested: [Schema({ value: 'x' })] });
-  const path = 'test/test.ts';
+  const path = 'test.ts';
   const output = generateSelfSourceFilesOutput({ [path]: { Complex: schema } }, pathGetter);
   expect(output).toEqual({
     kind: 'directory',
@@ -57,6 +63,24 @@ export const Complex = Schema({
       },
     ],
   });
+});
+
+it('imports relatively to the directory of the file', () => {
+  const Shared = Schema();
+  const output = generateSelfSourceFilesOutput(
+    { 'shared.ts': { Shared }, 'a/b/user.ts': { User: Schema({ nested: Shared }) } },
+    pathGetter,
+  );
+  const files = JSON.stringify(output);
+  expect(files).toContain('import { Shared } from \\"../../shared.js\\";');
+});
+
+it('declares a schema after the schemas of the same file it refers to', () => {
+  const Inner = Schema({ value: 'x' });
+  const Outer = Schema({ nested: [modifyOpts(Inner, { test: 1 })] });
+  const output = generateSelfSourceFilesOutput({ 'test.ts': { Outer, Inner } }, pathGetter);
+  const contents = (output.contents[0] as { contents: string }).contents;
+  expect(contents.indexOf('export const Inner')).toBeLessThan(contents.indexOf('export const Outer'));
 });
 
 it('schema references', async () => {

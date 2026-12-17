@@ -154,7 +154,7 @@ import { varchar } from 'drizzle-orm/pg-core';
 code: S.String().$drizzle(() => varchar({ length: 10 })),
 ```
 
-The modifiers are applied in order. They are stored with `modifyOpts` in the `drizzleColumn` option, so they are kept by `Unique`, `modifyOpts` and other option modifications, regardless of the order. Functions can't be written: `@supschema/self-source` and `@supschema/schema-serialization` leave them out, like `JSON.stringify` does, e.g. a generator of browser schemas writes the schema without the modifiers and the `extraConfig` of `drizzleTable`.
+The modifiers are applied in order. They are stored with `modifyOpts` in the `drizzleColumn` option, so they are kept by `Unique`, `modifyOpts` and other option modifications, regardless of the order. Functions can't be written: `@supschema/self-source` and `@supschema/schema-serialization` leave them out, like `JSON.stringify` does, e.g. a generator of browser schemas writes the schema without the modifiers and the `extraConfig` of `drizzleTable`. An access view (`accessView` of `@supschema/self-source`) leaves `drizzleTable` out entirely, like the other database options.
 
 ### Tables
 

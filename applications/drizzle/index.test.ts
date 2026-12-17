@@ -9,7 +9,7 @@ import {
   UnsupportedDialectError,
 } from './index.js';
 import { createType, extend, extractOptionsModification, modifyOpts, Schema } from '@supschema/core';
-import { generateSelfSourceFilesOutput } from '@supschema/self-source';
+import { accessView, generateSelfSourceFilesOutput } from '@supschema/self-source';
 import * as postgres from './dialects/postgresql.js';
 // The tests use all dialects, their entry points load the drizzle-orm modules
 import './dialects/mysql.js';
@@ -1048,4 +1048,16 @@ export type NewOrder = typeof Order.$inferInsert;
   Order: schemas2.Order,
   OrderCustomer: schemas2.OrderCustomer,
 });`);
+});
+
+it('leaves the column modifiers and the table out of an access view', () => {
+  const id = S.Int32().$drizzle((c) => c.default(1));
+  const Orders = Model(
+    { name: 'Orders', key: ['id'], drizzleTable: { extraConfig: (t) => [index('orders_id').on(t.id)] } },
+    { id: id.$expose() },
+  );
+  const view = accessView(Orders, []) as S.Object;
+  expect(view.properties.id).toBe(extractOptionsModification(id)!.originalSchema);
+  expect('drizzleColumn' in view.properties.id!).toBe(false);
+  expect('drizzleTable' in view).toBe(false);
 });

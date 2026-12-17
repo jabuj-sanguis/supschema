@@ -242,13 +242,12 @@ importers:
       '@supschema/codegen-utils':
         specifier: workspace:*
         version: link:../codegen-utils
-      '@supschema/core':
-        specifier: workspace:*
-        version: link:../core
-    devDependencies:
       '@supschema/common-types':
         specifier: workspace:*
         version: link:../common-types
+      '@supschema/core':
+        specifier: workspace:*
+        version: link:../core
       '@supschema/model-types':
         specifier: workspace:*
         version: link:../model-types
