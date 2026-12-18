@@ -35,6 +35,7 @@ const Order = Model(
 ```typescript
 import { generateViewFilesOutput } from '@supschema/views';
 import { writeFiles } from '@supschema/codegen-utils/fs.js';
+import { packageSchemaPathGetter } from '@supschema/codegen-utils/packageSchemaPathGetter.js';
 import { stripDbOptions } from '@supschema/model-types';
 import { stripDrizzle } from '@supschema/drizzle';
 import * as orders from './orders.ts';
@@ -42,7 +43,11 @@ import * as orders from './orders.ts';
 const output = generateViewFilesOutput(
   stripDbOptions(stripDrizzle({ orders })),
   { public: [], admin: ['admin'] },
-  { fileName: 'src/{module}.{view}.gen.ts' },
+  {
+    fileName: 'src/{module}.{view}.gen.ts',
+    // Imports types by the names this package depends on them, e.g. aliases, and its own types relatively
+    importPathGetter: packageSchemaPathGetter({ from: 'src' }),
+  },
 );
 await writeFiles(output.files, { clean: output.clean });
 ```

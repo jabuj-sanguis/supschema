@@ -19,7 +19,8 @@
     "@alloy-js/core": "^0.26.0",
     "@alloy-js/typescript": "^0.26.0",
     "@supschema/core": "workspace:*",
-    "remeda": "^2.62.4"
+    "remeda": "^2.62.4",
+    "resolve.exports": "^2.0.4"
   },
   "optionalDependencies": {
     "@vue/reactivity": "^3.5.47"
