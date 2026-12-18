@@ -2,14 +2,16 @@ import { expect, expectTypeOf, it } from 'vitest';
 import fs from 'node:fs/promises';
 import {
   columnDef,
+  drizzleColumn,
   DrizzleDialect,
   DrizzleTable,
   drizzleSchema,
   generateDrizzleSchemaFile,
   UnsupportedDialectError,
+  stripDrizzle,
 } from './index.js';
 import { createType, extend, extractOptionsModification, modifyOpts, Schema } from '@supschema/core';
-import { accessView, generateSelfSourceFilesOutput } from '@supschema/self-source';
+import { generateSelfSourceFilesOutput } from '@supschema/self-source';
 import * as postgres from './dialects/postgresql.js';
 // The tests use all dialects, their entry points load the drizzle-orm modules
 import './dialects/mysql.js';
@@ -819,7 +821,7 @@ it('keeps column types with methods returning this', () => {
   expect(Test.properties.chained.testPub).toBe(true);
 });
 
-it('stores column modifiers in drizzleColumn, kept by option modifications', async () => {
+it('stores column modifiers under drizzleColumn, kept by option modifications', async () => {
   const pub = <T extends Schema>(schema: T) => modifyOpts(schema, { testPub: true } as never);
 
   const schemas = {
@@ -830,10 +832,10 @@ it('stores column modifiers in drizzleColumn, kept by option modifications', asy
   for (const schema of Object.values(schemas)) {
     // Options are kept by other option modifications, regardless of the order
     expect(schema.testPub).toBe(true);
-    expect(schema.drizzleColumn).toHaveLength(1);
+    expect(schema[drizzleColumn]).toHaveLength(1);
   }
   expect(extractOptionsModification(schemas.pubFirst)?.options).toEqual({
-    drizzleColumn: [expect.any(Function)],
+    [drizzleColumn]: [expect.any(Function)],
   });
   expect(extractOptionsModification(schemas.unique)?.options).toEqual({ unique: true });
 
@@ -859,17 +861,22 @@ it('applies $drizzle modifiers of one field in order', async () => {
     },
   );
 
-  expect(Test.properties.counter.drizzleColumn).toHaveLength(2);
+  expect(Test.properties.counter[drizzleColumn]).toHaveLength(2);
   expect((await generatePostgresTest({ Test }))[0]).toContain('"counter" integer DEFAULT 2 NOT NULL');
 });
 
-it('leaves $drizzle modifiers out of self-source', () => {
+it('writes schemas with self-source after stripDrizzle only', () => {
   const Counter = S.Int32().$drizzle((c) => c.default(0));
   const Labeled = modifyOpts(Counter, { title: 'Labeled' });
 
-  const [file] = generateSelfSourceFilesOutput({ 'test.ts': { Counter, Labeled } }).contents as { contents: string }[];
-  expect(file.contents).toContain('export const Counter = Int32();');
-  expect(file.contents).toContain('export const Labeled = modifyOpts(');
+  expect(() => generateSelfSourceFilesOutput({ 'test.ts': { Counter } })).toThrow(
+    "Counter[Symbol(drizzleColumn)]: a symbol key can't be serialized",
+  );
+  const [file] = generateSelfSourceFilesOutput({ 'test.ts': stripDrizzle({ Counter, Labeled }) }).contents as {
+    contents: string;
+  }[];
+  expect(file!.contents).toContain('export const Counter = Int32();');
+  expect(file!.contents).toContain('export const Labeled = modifyOpts(');
 });
 
 it('supports types with columns for some dialects only', async () => {
@@ -1050,14 +1057,16 @@ export type NewOrder = typeof Order.$inferInsert;
 });`);
 });
 
-it('leaves the column modifiers and the table out of an access view', () => {
+it('stripDrizzle removes the column modifiers and the table', () => {
   const id = S.Int32().$drizzle((c) => c.default(1));
   const Orders = Model(
     { name: 'Orders', key: ['id'], drizzleTable: { extraConfig: (t) => [index('orders_id').on(t.id)] } },
-    { id: id.$expose() },
+    { id, label: modifyOpts(id, { title: 'Label' }) },
   );
-  const view = accessView(Orders, []) as S.Object;
-  expect(view.properties.id).toBe(extractOptionsModification(id)!.originalSchema);
-  expect('drizzleColumn' in view.properties.id!).toBe(false);
-  expect('drizzleTable' in view).toBe(false);
+  const cleaned = stripDrizzle({ Orders, id });
+  expect(cleaned.id).toBe(extractOptionsModification(id)!.originalSchema);
+  expect(cleaned.Orders.properties.id).toBe(cleaned.id);
+  expect(extractOptionsModification(cleaned.Orders.properties.label)!.originalSchema).toBe(cleaned.id);
+  expect(drizzleColumn in cleaned.Orders.properties.label).toBe(false);
+  expect({ ...cleaned.Orders }).toEqual({ name: 'Orders', key: ['id'], properties: cleaned.Orders.properties });
 });

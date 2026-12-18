@@ -5,6 +5,7 @@ export type { DialectColumns, DialectCores, DrizzleConfig, DrizzleDialect } from
 export {
   columnDef,
   dialectColumn,
+  drizzleColumn,
   getDrizzleColumn,
   jsonColumnDef,
   UnsupportedDialectError,
@@ -23,3 +24,4 @@ export type { DrizzleTable, DrizzleTableOptions } from './base/table.js';
 export type { DrizzleRelations } from './base/relations.js';
 export { drizzleSchema, type DrizzleSchema } from './base/schema.js';
 export { generateDrizzleSchemaFile, writeDrizzleSchemaFile, type DrizzleSchemaFileOptions } from './base/codegen.js';
+export { stripDrizzle } from './base/stripDrizzle.js';

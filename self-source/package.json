@@ -20,7 +20,9 @@
     "@alloy-js/typescript": "^0.26.0",
     "@supschema/codegen-utils": "workspace:*",
     "@supschema/common-types": "workspace:*",
-    "@supschema/core": "workspace:*",
+    "@supschema/core": "workspace:*"
+  },
+  "devDependencies": {
     "@supschema/model-types": "workspace:*"
   },
   "author": "Alexey Balekhov <alexeybalekhov@gmail.com>",

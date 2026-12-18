@@ -16,7 +16,8 @@
     "applications/*",
     "schema-serialization",
     "self-source",
-    "vite"
+    "vite",
+    "views"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

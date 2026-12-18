@@ -137,17 +137,29 @@ const CommentedSchema = modifyOpts(SomeSchema, { description: 'Some comment diff
 
 SupSchema keeps track of the relationship between `CommentedSchema` and `SomeSchema`. That information can be extracted with `extractOptionsModification(CommentedSchema)` and used by schema applications.
 
+### Options for the runtime only
+
+Options can hold anything, e.g. functions, and their keys can be symbols, like the column modifiers of `$drizzle`. Writers of schemas, `self-source` and `schema-serialization`, throw for what they can't write. Remove such options before writing, with a helper of the package that adds them, e.g. `stripDrizzle` of `@supschema/drizzle` or `stripDbOptions` of `@supschema/model-types`, or with `stripOptions` of core:
+
+```typescript
+const stripAudit = stripOptions(['audit', auditHook]);
+generateSelfSourceFilesOutput({ 'models.gen.ts': stripAudit(models) });
+```
+
+The helpers take a schema or any object of them, e.g. a module's exports, and transform the schemas inside too. A schema used in several places stays one object, so a writer declares it once. `transformSchemas` builds such a helper for other changes of schemas.
+
 ## Current stage
 
 The project is still in an early proof-of-concept stage. The core part is usable, but the applications are not finished yet.
 
 ## Repository layout
 
-- `core/` – the root `Schema` type, `createType`, and `modifyOpts`
+- `core/` – the root `Schema` type, `createType`, `modifyOpts` and the transformations of schemas
 - `common-types/` – basic widely used schema types
 - `applications/` – format-specific integrations such as OpenAPI, JSON Schema, and Protobuf
 - `schema-serialization/` – utilities for serializing schemas
 - `self-source/` – utilities for regenerating schema source code for reuse in different runtimes (codegen, server and browser)
+- `views/` – `$expose` and the views of schemas per realm, e.g. a browser's, written as source by `self-source`
 - `vite/` – a Vite plugin that generates files from schemas before the build and again in the dev server when they change
 
 ## Contribution

@@ -152,64 +152,20 @@ export const Modified = modifyOpts(
   ]);
 });
 
-it('leaves functions out', () => {
+it("throws for values that can't be written, with their path", () => {
   const Base = Schema({ a: 0 });
-  const fn = () => 1;
-  const OnlyFunctions = modifyOpts(Base, { fns: [fn] } as never);
-  const Mixed = Schema({ fn, fns: [fn], obj: { fn }, list: [1, fn], nested: modifyOpts(Base, { fn, a: 1 } as never) });
-  expect(contentsOf({ 'test.ts': { Base, OnlyFunctions, Mixed } })).toEqual([
-    `import Schema from "@supschema/core/Schema";
-import { modifyOpts } from "@supschema/core";
-
-export const Base = Schema({
-  a: 0,
-});
-export const OnlyFunctions = Base;
-export const Mixed = Schema({
-  list: [1],
-  nested: modifyOpts(
-    Base,
-    {
-      a: 1,
-    }
-  ),
-});
-`,
-  ]);
+  const cases: [Schema, string][] = [
+    [modifyOpts(Base, { fns: [() => 1] } as never), "Modified.fns[0]: a function can't be serialized"],
+    [modifyOpts(Base, { [Symbol('runtime')]: 1 } as never), 'Modified[Symbol(runtime)]: a symbol key'],
+    [Schema({ nested: Schema({ at: new Date(0) }) } as never), 'Modified.nested.at: an instance of Date'],
+  ];
+  for (const [Modified, message] of cases) expect(() => contentsOf({ 'test.ts': { Modified } })).toThrow(message);
 });
 
-it('leaves function options and symbol keys out', () => {
-  const Base = Schema();
-  expect(
-    contentsOf({
-      'test.ts': {
-        Base,
-        Mixed: modifyOpts(Base, { a: 1, f: () => 1 } as never),
-        OnlyFunctions: modifyOpts(Base, { f: () => 1 } as never),
-        OnlySymbols: modifyOpts(Base, { [Symbol('runtime only')]: 1 } as never),
-        Nested: Schema({ nested: Schema({ b: 2, f: () => 1 }) }),
-      },
-    }),
-  ).toEqual([
-    `import Schema from "@supschema/core/Schema";
-import { modifyOpts } from "@supschema/core";
-
-export const Base = Schema();
-export const Mixed = modifyOpts(
-  Base,
-  {
-    a: 1,
-  }
-);
-export const OnlyFunctions = Base;
-export const OnlySymbols = Base;
-export const Nested = Schema({
-  nested: Schema({
-    b: 2,
-  }),
-});
-`,
-  ]);
+it('writes bigint and undefined values', () => {
+  expect(contentsOf({ 'test.ts': { A: Schema({ big: 1n, none: undefined } as never) } })[0]).toContain(
+    'big: 1n,\n  none: undefined,',
+  );
 });
 
 it('writes model relations', () => {

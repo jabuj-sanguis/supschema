@@ -55,18 +55,17 @@ export const columnDef = <F extends ColumnFactories>(factories: F): DrizzleColum
   nullable: false,
 });
 
-export declare const DRIZZLE_COLUMNS: unique symbol;
 /**
  * Type-only marker of the columns set by `$drizzle`. It is added as an intersection instead of replacing
  * `$drizzleBaseColumn`, so methods returning `this` keep the modified type. When the marker is added several times,
  * the property is an intersection of functions, and the last one, i.e. the latest modifier, is inferred.
  */
 export interface DrizzleColumnsMarker<C extends DialectColumns> {
-  readonly [DRIZZLE_COLUMNS]?: () => C;
+  readonly $drizzleColumns?: () => C;
 }
 
 /** Column types of a schema, taking `$drizzle` modifiers into account */
-export type DrizzleColumnsOf<T> = T extends { readonly [DRIZZLE_COLUMNS]?: () => infer C extends DialectColumns }
+export type DrizzleColumnsOf<T> = T extends { readonly $drizzleColumns?: () => infer C extends DialectColumns }
   ? C
   : T extends DrizzleExtended<infer C>
     ? C
@@ -83,13 +82,13 @@ export type WithDrizzleColumn<T, R> = T &
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- column builders of different dialects share no usable type
 export type DrizzleColumnModifier = (column: any) => unknown;
 
+/** Symbol under which `$drizzle` stores its column modifiers */
+export const drizzleColumn = Symbol('drizzleColumn');
+
 declare module '@supschema/common-types/DataValue.js' {
   interface DataValue {
-    /**
-     * Modifiers of the drizzle column, applied in order. Set through `$drizzle` only. Functions, so `self-source` and
-     * `schema-serialization` leave them out.
-     */
-    readonly drizzleColumn?: DrizzleColumnModifier[];
+    /** The column modifiers added with `$drizzle`, applied in order */
+    readonly [drizzleColumn]?: DrizzleColumnModifier[];
     /**
      * Returns a schema with the drizzle column modified, e.g. `S.Int32().$drizzle((c) => c.default(0))`.
      * The modifier is applied before `.notNull()`, `.primaryKey()` and `.unique()`, which are added by the table.
@@ -105,12 +104,12 @@ type ColumnSchema = {
   /** Column of the schema type, without modifiers */
   $drizzleBaseColumn?: DrizzleColumnDef;
   /** Modifiers of this schema, set by `$drizzle` */
-  readonly drizzleColumn?: DrizzleColumnModifier[];
+  readonly [drizzleColumn]?: DrizzleColumnModifier[];
 };
 /** Column of the schema with its `$drizzle` modifiers applied, undefined if its type has no column. */
 export const getDrizzleColumn = <S extends ColumnSchema>(schema: S): S['$drizzleBaseColumn'] => {
   const def = schema.$drizzleBaseColumn;
-  const modifiers = schema.drizzleColumn;
+  const modifiers = schema[drizzleColumn];
   if (!def || !modifiers?.length) return def;
   const column = (ctx: DrizzleContext) =>
     modifiers.reduce<unknown>((column, modify) => modify(column), def.column(ctx)) as never;

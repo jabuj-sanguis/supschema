@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractOptionsModification, modifyOpts, Schema } from '@supschema/core';
 import { S } from '@supschema/common-types';
-import { AutoIncrement, Model, Unique } from '@supschema/model-types';
+import { AutoIncrement, Model, Unique, stripDbOptions } from '@supschema/model-types';
 import { accessView, isEmptied, isExposed } from './accessView.js';
 
 // A column modifier as an application's, e.g. `$drizzle` of @supschema/drizzle: functions in an option
@@ -51,23 +51,28 @@ describe('$expose', () => {
 });
 
 describe('accessView', () => {
-  it('shows the fields with $expose() and with $expose of the realms, a Model as a plain Object', () => {
+  it('shows the fields with $expose() and with $expose of the realms', () => {
     const view = accessView(Order, []);
-    expect(view.constructor).toBe(S.Object);
+    expect(view).toBeInstanceOf(Model);
     expect(keys(view)).toEqual(['id', 'requestId', 'status', 'notes']);
     expect(keys(accessView(Order, ['admin']))).toEqual(['id', 'requestId', 'status', 'notes', 'token', 'decidedBy']);
     expect(keys(accessView(Order, ['other']))).toEqual(['id', 'requestId', 'status', 'notes']);
   });
 
-  it('leaves out the options of the model and keeps the others', () => {
-    const view = accessView(Order, []) as S.Object;
+  it('keeps the options besides expose', () => {
+    const view = accessView(Order, []) as Model;
+    const { properties: _properties, ...options } = Order;
+    expect({ ...view }).toEqual({ ...options, properties: view.properties });
+    const id = (accessView(Model({ name: 'P', key: ['id'] }, { id: AutoIncrement(S.Int32()).$expose() }), []) as Model)
+      .properties.id;
+    expect({ ...id }).toEqual({ autoIncrement: true });
+  });
+
+  it('gives a view without the options of databases after stripDbOptions', () => {
+    const view = accessView(stripDbOptions(Order), []) as S.Object;
+    expect(view.constructor).toBe(S.Object);
     expect({ ...view }).toEqual({ properties: view.properties, description: 'An order' });
-    const plain = accessView(
-      Model({ name: 'P', key: ['id'], dbSchema: 'x' }, { id: AutoIncrement(S.Int32()).$expose() }),
-      [],
-    );
-    expect({ ...plain }).toEqual({ properties: { id: (plain as S.Object).properties.id } });
-    expect({ ...(plain as S.Object).properties.id }).toEqual({});
+    expect(keys(view)).toEqual(['id', 'requestId', 'status', 'notes']);
   });
 
   it('returns a schema without anything to change as the same reference', () => {
@@ -88,38 +93,13 @@ describe('accessView', () => {
     expect(accessView(Order, [])).not.toBe(accessView(Order, ['admin']));
   });
 
-  it('rebuilds a modifyOpts chain without server-only options', () => {
+  it('rebuilds a modifyOpts chain without expose', () => {
     const view = accessView(Order, ['admin']) as S.Object;
-    // Unique(S.Nullable(...)).$expose('admin'): only server-only options were modified, the original is left
-    expect(view.properties.token).toBe(
-      extractOptionsModification(extractOptionsModification(Order.properties.token)!.originalSchema)!.originalSchema,
-    );
-    // An option holding functions only is left out
-    expect(view.properties.status).toBe(Status);
-    const Described = S.Object({ a: modifyOpts(Unique(S.String()), { description: 'Kept' }).$expose() });
+    expect(view.properties.token).toBe(extractOptionsModification(Order.properties.token)!.originalSchema);
+    const Described = S.Object({ a: modifyOpts(S.String(), { description: 'Kept' }).$expose() });
     const described = (accessView(Described, []) as S.Object).properties.a!;
-    expect(extractOptionsModification(described)).toMatchObject({ options: { description: 'Kept' } });
-    expect(extractOptionsModification(extractOptionsModification(described)!.originalSchema)).toBeUndefined();
-    expect('unique' in described).toBe(false);
+    expect(described).toBe(extractOptionsModification(Described.properties.a)!.originalSchema);
     expect('expose' in described).toBe(false);
-  });
-
-  it("leaves out the server's options", () => {
-    const view = accessView(
-      S.Object({
-        a: AutoIncrement(S.Int32({ label: 'x' } as never)).$expose(),
-        b: S.String({ name: 'kept on a non-model' } as never).$expose(),
-      }),
-      [],
-    ) as S.Object;
-    expect({ ...view.properties.a }).toEqual({ label: 'x' });
-    expect({ ...view.properties.b }).toEqual({ name: 'kept on a non-model' });
-    const Table = Model({ name: 'T', key: ['id'], dbSchema: 's', drizzleTable: { rls: true } } as never, {
-      id: S.Int32().$expose(),
-    });
-    expect({ ...accessView(Table, []) }).toEqual({ properties: expect.any(Object) });
-    const Enum = S.Enum({ a: {} }, { dbName: 'e', dbSchema: 's' });
-    expect({ ...accessView(Enum, []) }).toEqual({ values: { a: {} } });
   });
 
   describe('an object inside a visible field', () => {
@@ -194,15 +174,10 @@ describe('accessView', () => {
     expect(keys(accessView(Transport, ['admin']))).toEqual(['id', 'driver', 'drivers']);
   });
 
-  it('leaves options holding functions out', () => {
-    const Refined = S.String({ minLength: 1, check: () => true } as never);
-    const M = Model({ name: 'M', key: ['id'] }, { id: S.Int32().$expose(), refined: Refined.$expose('admin') });
-    const refined = (accessView(M, ['admin']) as S.Object).properties.refined!;
-    expect({ ...refined }).toEqual({ minLength: 1 });
-    // A modification setting functions only is left out: the view is the original
-    const Modified = modifyOpts(S.String(), { zodWith: [() => true] } as never);
-    const array = (accessView(S.Object({ a: S.Array(Modified).$expose() }), []) as S.Object).properties.a as S.Array;
-    expect(array.items).toBe(extractOptionsModification(Modified)!.originalSchema);
+  it('keeps options holding functions, writing the view fails then', () => {
+    const view = accessView(Order, []) as S.Object;
+    expect(view.properties.status).toBe(extractOptionsModification(Order.properties.status)!.originalSchema);
+    expect((view.properties.status as { column?: unknown }).column).toEqual([expect.any(Function)]);
   });
 
   it('isEmptied finds an object without fields, also inside', () => {

@@ -36,15 +36,15 @@ it('creates a type when importMeta has no url (module transpiled to CommonJS)', 
   expect(Type({})).toBeInstanceOf(Schema);
 });
 
-it('leaves `$` and symbol keys out of SchemaOptions', () => {
-  const brand: unique symbol = Symbol();
-  interface Branded extends Schema {
+it('leaves `$` keys out of SchemaOptions and keeps symbol keys', () => {
+  const runtime: unique symbol = Symbol();
+  interface Marked extends Schema {
     foo: string;
     $computed: number;
-    [brand]?: { marker: true };
+    [runtime]?: () => void;
   }
 
-  expectTypeOf<SchemaOptions<Branded>>().toEqualTypeOf<{ foo: string }>();
+  expectTypeOf<SchemaOptions<Marked>>().toEqualTypeOf<{ foo: string; [runtime]?: () => void }>();
 });
 
 it('supports custom constructor functions and getConstructorArgs', () => {

@@ -166,7 +166,17 @@ import { varchar } from 'drizzle-orm/pg-core';
 code: S.String().$drizzle(() => varchar({ length: 10 })),
 ```
 
-The modifiers are applied in order. They are stored with `modifyOpts` in the `drizzleColumn` option, so they are kept by `Unique`, `modifyOpts` and other option modifications, regardless of the order. Functions can't be written: `@supschema/self-source` and `@supschema/schema-serialization` leave them out, like `JSON.stringify` does, e.g. a generator of browser schemas writes the schema without the modifiers and the `extraConfig` of `drizzleTable`. An access view (`accessView` of `@supschema/self-source`) leaves `drizzleTable` out entirely, like the other database options.
+The modifiers are applied in order. They are stored with `modifyOpts` under the symbol `drizzleColumn`, so they are kept by `Unique`, `modifyOpts` and other option modifications, regardless of the order.
+
+Functions can't be written: `@supschema/self-source` and `@supschema/schema-serialization` throw for them. Before writing schemas, e.g. for a browser, remove the modifiers and `drizzleTable` with `stripDrizzle`. It takes a schema or any object of them, e.g. a module's exports, and keeps a schema used in several places one object:
+
+```typescript
+import { stripDrizzle } from '@supschema/drizzle';
+import { generateSelfSourceFilesOutput } from '@supschema/self-source';
+import * as models from './models.ts';
+
+generateSelfSourceFilesOutput({ 'models.gen.ts': stripDrizzle(models) });
+```
 
 ### Tables
 

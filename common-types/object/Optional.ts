@@ -1,11 +1,9 @@
-import { createType, defineConstructor, SchemaOptions } from '@supschema/core';
+import { createType, defineConstructor, extend, SchemaOptions } from '@supschema/core';
 import DataValue from '../DataValue.js';
 
-/** Type-only brand, so `Optional` isn't structurally equal to `Nullable` */
-export declare const OPTIONAL: unique symbol;
-
 export interface Optional<S extends DataValue> extends DataValue {
-  readonly [OPTIONAL]: true;
+  /** Always `true`; lets TypeScript tell an `Optional` from a `Nullable` */
+  readonly $optional: true;
   schema: S;
 }
 
@@ -21,4 +19,6 @@ export const Optional = createType(
   ),
   ({ schema, ...opts }) => [schema, opts] as const,
 );
+extend(Optional, { $optional: true } as never);
+
 export default Optional;

@@ -95,3 +95,10 @@ describe('Object operation types', () => {
     });
   });
 });
+
+it('marks Optional with $optional on its prototype, not as an option', () => {
+  const optional = S.Optional(S.String());
+  expect(optional.$optional).toBe(true);
+  expect(Reflect.ownKeys(optional)).toEqual(['schema']);
+  expect((S.Nullable(S.String()) as { $optional?: true }).$optional).toBeUndefined();
+});

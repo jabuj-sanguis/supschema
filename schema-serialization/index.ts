@@ -1,36 +1,53 @@
 import { getSchemaType, nodeModulesSchemaPathGetter, Schema, SchemaPathGetter, SchemaType } from '@supschema/core';
-import { isUnserializable, serializableEntries } from '@supschema/core/utils.js';
+import { assertSerializable } from '@supschema/core/utils.js';
 
 type JsonValue = string | number | boolean | null | undefined | JsonValue[] | { [key: string]: JsonValue };
 
 const SERIALIZED_SCHEMA_SYMBOL = '___SCHEMA___';
 export type SerializedSchema = [typeof SERIALIZED_SCHEMA_SYMBOL, path: string, ...JsonValue[]];
 
-/** Serializes a value with its schemas. Functions are left out, like `JSON.stringify` does: see `isUnserializable` */
-export const serializeSchemaValue = (v: unknown, schemaPathGetter?: SchemaPathGetter): JsonValue => {
+/** Primitive values JSON can hold */
+const isJsonPrimitive = (value: unknown) =>
+  value === null || value === undefined || ['string', 'number', 'boolean'].includes(typeof value);
+
+const serializeValue = (v: unknown, schemaPathGetter: SchemaPathGetter): JsonValue => {
   if (v === null || v === undefined) return v;
 
   if (typeof v === 'object') {
-    if (v instanceof Schema) return serializeSchema(v, schemaPathGetter);
-    if (Array.isArray(v))
-      return v.filter((i) => !isUnserializable(i)).map((i) => serializeSchemaValue(i, schemaPathGetter));
-    return Object.fromEntries(serializableEntries(v).map(([k, v]) => [k, serializeSchemaValue(v, schemaPathGetter)]));
+    if (v instanceof Schema) return serializeSchemaOnly(v, schemaPathGetter);
+    if (Array.isArray(v)) return v.map((i) => serializeValue(i, schemaPathGetter));
+    return Object.fromEntries(Object.entries(v).map(([k, v]) => [k, serializeValue(v, schemaPathGetter)]));
   }
 
   return v as never;
 };
 
-export const serializeSchema = (
-  schema: Schema,
-  schemaPathGetter: SchemaPathGetter = nodeModulesSchemaPathGetter,
-): SerializedSchema => {
+const serializeSchemaOnly = (schema: Schema, schemaPathGetter: SchemaPathGetter): SerializedSchema => {
   const type = getSchemaType(schema);
 
   return [
     SERIALIZED_SCHEMA_SYMBOL,
     schemaPathGetter(type.importMeta),
-    ...type.getConstructorArgs(schema).map((v) => serializeSchemaValue(v, schemaPathGetter)),
+    ...type.getConstructorArgs(schema).map((v) => serializeValue(v, schemaPathGetter)),
   ];
+};
+
+/** Serializes a value containing schemas; throws for values JSON can't hold, e.g. functions */
+export const serializeSchemaValue = (
+  v: unknown,
+  schemaPathGetter: SchemaPathGetter = nodeModulesSchemaPathGetter,
+): JsonValue => {
+  assertSerializable(v, 'value', isJsonPrimitive);
+  return serializeValue(v, schemaPathGetter);
+};
+
+/** Serializes a schema, see `serializeSchemaValue` */
+export const serializeSchema = (
+  schema: Schema,
+  schemaPathGetter: SchemaPathGetter = nodeModulesSchemaPathGetter,
+): SerializedSchema => {
+  assertSerializable(schema, 'schema', isJsonPrimitive);
+  return serializeSchemaOnly(schema, schemaPathGetter);
 };
 
 type ImportPathTransformer = (schemaPath: string) => string;

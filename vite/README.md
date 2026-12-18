@@ -1,6 +1,6 @@
 # @supschema/vite
 
-Generates files from SupSchema schemas, e.g. the browser's views of `@supschema/self-source`, before Vite builds or starts its dev server, and again in the dev server whenever a schema changes.
+Generates files from SupSchema schemas, e.g. the browser's views of `@supschema/views`, before Vite builds or starts its dev server, and again in the dev server whenever a schema changes.
 
 ```bash
 npm install -D @supschema/vite
@@ -12,11 +12,13 @@ A module whose default export is the output of a generator (`{ files, clean }`),
 
 ```typescript
 // scripts/generator.ts
-import { generateViewFilesOutput } from '@supschema/self-source';
+import { generateViewFilesOutput } from '@supschema/views';
+import { stripDbOptions } from '@supschema/model-types';
 import * as models from '../src/models.ts';
 
 export default generateViewFilesOutput(
-  { models },
+  // Without what only the database needs, e.g. also `stripDrizzle` of `@supschema/drizzle`
+  stripDbOptions({ models }),
   { public: [], admin: ['admin'] },
   // Generated: every `<module>.public.gen.ts` and `<module>.admin.gen.ts` below src/
   { fileName: 'src/{module}.{view}.gen.ts' },

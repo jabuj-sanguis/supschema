@@ -17,7 +17,7 @@ import {
 } from '@alloy-js/core';
 import { Output, SourceDirectory, StatementList } from '@alloy-js/core/stc';
 import * as ts from '@alloy-js/typescript/stc';
-import { isUnserializable, serializableEntries } from '@supschema/core/utils.js';
+import { assertSerializable } from '@supschema/core/utils.js';
 import { importRef } from '@supschema/codegen-utils/alloy-js-typescript.js';
 
 export const ImportPathGetterContext = createContext<SchemaPathGetter>();
@@ -26,18 +26,17 @@ type WrittenForm =
   | { original: Schema; options: Record<string, unknown>; args?: undefined }
   | { original?: undefined; options?: undefined; args: unknown[] };
 
-/**
- * How the schema is written: `modifyOpts` of its original with the modified options, or its type's constructor with
- * its arguments. The options without functions: see `isUnserializable`
- */
+/** Writes the schema either as `modifyOpts` of its original or as a call of its type */
 const writtenForm = (schema: Schema): WrittenForm => {
-  const written = (options: object) => Object.fromEntries(serializableEntries(options));
   const modification = extractOptionsModification(schema);
-  if (modification) return { original: modification.originalSchema, options: written(modification.options) };
-  return { args: getSchemaType(schema).getConstructorArgs(written({ ...schema }) as never) };
+  if (modification) return { original: modification.originalSchema, options: modification.options };
+  return { args: getSchemaType(schema).getConstructorArgs({ ...schema } as never) };
 };
 
-/** Source of a value. Functions can't be written and are left out, like `JSON.stringify` does: see `isUnserializable` */
+/** Primitive values that can be written as source */
+const isWritablePrimitive = (value: unknown) => typeof value !== 'symbol';
+
+/** Source code of a value */
 export const SelfSourceValue = stc(({ value, declaration }: { value: unknown; declaration?: boolean }): Children => {
   if (typeof value !== 'object' || value === null) return ts.ValueExpression({ jsValue: value });
 
@@ -50,8 +49,7 @@ export const SelfSourceValue = stc(({ value, declaration }: { value: unknown; de
             target: importRef('@supschema/core', 'modifyOpts' satisfies keyof typeof import('@supschema/core')),
             args: [form.original, form.options].map((a) => SelfSourceValue({ value: a })),
           })
-        : // Only functions, e.g. $drizzle modifiers, or symbol keys were set
-          SelfSourceValue({ value: form.original });
+        : SelfSourceValue({ value: form.original });
     } else {
       const importPathGetter = useContext(ImportPathGetterContext) ?? nodeModulesSchemaPathGetter;
       children = ts.FunctionCallExpression({
@@ -61,11 +59,11 @@ export const SelfSourceValue = stc(({ value, declaration }: { value: unknown; de
     }
   } else if (Array.isArray(value)) {
     children = ts.ValueExpression({
-      jsValue: value.filter((i) => !isUnserializable(i)).map((i) => SelfSourceValue({ value: i })),
+      jsValue: value.map((i) => SelfSourceValue({ value: i })),
     });
   } else {
     children = ts.ObjectExpression({
-      jsValue: Object.fromEntries(serializableEntries(value).map(([k, v]) => [k, SelfSourceValue({ value: v })])),
+      jsValue: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, SelfSourceValue({ value: v })])),
     });
   }
 
@@ -118,10 +116,14 @@ const SelfSourceFile = (path: string, schemas: Record<string, Schema>) =>
     }),
   );
 
+/** Generates a source file per path that exports the given schemas; throws for values that can't be written */
 export const generateSelfSourceFilesOutput = (
   files: Record<string, Record<string, Schema>>,
   importPathGetter?: SchemaPathGetter,
 ) => {
+  for (const schemas of Object.values(files)) {
+    for (const [name, schema] of Object.entries(schemas)) assertSerializable(schema, name, isWritablePrimitive);
+  }
   // A file in its directory: imports between files are relative to the directory
   const byDirectory = new Map<string, [string, Record<string, Schema>][]>();
   for (const [path, schemas] of Object.entries(files)) {
@@ -145,6 +147,3 @@ export const generateSelfSourceFiles = (
   files: Record<string, Record<string, Schema>>,
   importPathGetter?: SchemaPathGetter,
 ) => writeOutput(generateSelfSourceFilesOutput(files, importPathGetter));
-
-export * from './views.js';
-export * from './accessView.js';

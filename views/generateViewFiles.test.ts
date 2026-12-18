@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { S } from '@supschema/common-types';
-import { Model, ModelRelation } from '@supschema/model-types';
+import { Model, ModelRelation, stripDbOptions } from '@supschema/model-types';
 import { testPathGetter } from '@supschema/core/testUtils.js';
 import { generateViewFilesOutput } from './index.js';
 
@@ -38,7 +38,7 @@ const modules = {
 };
 const views = { public: [], admin: ['admin'], partner: ['partner'] };
 
-const { files, clean } = generateViewFilesOutput(modules, views, {
+const { files, clean } = generateViewFilesOutput(stripDbOptions(modules), views, {
   fileName: '{module}.{view}.gen.ts',
   importPathGetter: testPathGetter,
 });
@@ -130,7 +130,7 @@ export const Request = Object(
 });
 
 it('writes the same files for absolute paths', () => {
-  const absolute = generateViewFilesOutput(modules, views, {
+  const absolute = generateViewFilesOutput(stripDbOptions(modules), views, {
     fileName: '/project/src/{module}.{view}.gen.ts',
     importPathGetter: testPathGetter,
   });
@@ -138,6 +138,25 @@ it('writes the same files for absolute paths', () => {
     Object.fromEntries(Object.entries(files).map(([path, contents]) => [`/project/src/${path}`, contents])),
   );
   expect(absolute.clean!.dir).toBe('/project/src');
+});
+
+it("writes the schemas with their options, throws for options that can't be written", () => {
+  const Order = Model({ name: 'Orders', key: ['id'] }, { id: S.Int32().$expose(), secret: S.String() });
+  const { files } = generateViewFilesOutput({ m: { Order } }, { public: [] }, { fileName: '{module}.{view}.ts' });
+  expect(files['m.public.ts']).toContain(`export const Order = Model(
+  {
+    name: "Orders",
+    key: ["id"],
+  },
+  {
+    id: Int32(),
+  }
+);`);
+
+  const withFunction = Model({ name: 'F', key: ['id'], check: () => true } as never, { id: S.Int32().$expose() });
+  expect(() =>
+    generateViewFilesOutput({ m: { F: withFunction } }, { public: [] }, { fileName: '{module}.{view}.ts' }),
+  ).toThrow("F.check: a function can't be serialized");
 });
 
 it('throws for a visible field none of whose fields is visible, with its path', () => {

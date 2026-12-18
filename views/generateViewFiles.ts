@@ -2,7 +2,7 @@ import { Schema, SchemaPathGetter } from '@supschema/core';
 import type { GeneratedFiles } from '@supschema/codegen-utils/fs.js';
 import { DataValue } from '@supschema/common-types/DataValue.js';
 import { accessView, isEmptied } from './accessView.js';
-import { generateSelfSourceFilesOutput } from './index.js';
+import { generateSelfSourceFilesOutput } from '@supschema/self-source';
 
 export interface ViewFilesOptions {
   /**
@@ -25,14 +25,8 @@ interface Declaration {
 }
 
 /**
- * Writes the views of the exported schemas of every module as source, a file per module and view. `viewRealms` maps
- * a view's name, passed to `fileName`, to the realms whose fields (`$expose(...realms)`) it shows besides the fields
- * with `$expose()`. A view without fields is left out, importing it should fail rather than give `{}`.
- *
- * A schema shared with a narrower view, one whose realms are a subset of this view's, is declared in the narrower
- * view's file and re-exported, never the other way round: the files of a view never import a file of a view that sees
- * more. A file without schemas isn't produced. Writing (`writeFiles` with the output's `clean`), formatting and headers
- * are left to the caller.
+ * Generates a file per module and view with the views of the module's schemas.
+ * Schemas shared with a narrower view are imported from its file; remove server-only options beforehand.
  */
 export const generateViewFilesOutput = (
   modules: Record<string, Record<string, unknown>>,

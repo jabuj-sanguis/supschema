@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { callSuper, findDescriptorInPrototypeChain, getSuper, isUnserializable } from './utils.js';
+import { callSuper, findDescriptorInPrototypeChain, getSuper, assertSerializable } from './utils.js';
 import { Schema } from './Schema.js';
 
 it('finds both own and inherited descriptors in the prototype chain', () => {
@@ -76,9 +76,19 @@ it('calls ancestor methods with the provided arguments', () => {
   expect(instance.greet('world')).toBe('hello world');
 });
 
-it('isUnserializable', () => {
+it('assertSerializable', () => {
+  const json = (v: unknown) => ['string', 'number', 'boolean'].includes(typeof v) || v === null || v === undefined;
   const fn = () => 1;
-  for (const v of [fn, [fn], { fn }, { fns: [fn, fn] }]) expect(isUnserializable(v)).toBe(true);
-  for (const v of [0, null, undefined, 'fn', [], {}, [1, fn], { fn, a: 1 }, Schema({ fn } as never)])
-    expect(isUnserializable(v)).toBe(false);
+  for (const v of [0, null, undefined, 'fn', [], {}, [1, { a: [Schema({ b: 'c' } as never)] }]])
+    expect(() => assertSerializable(v, 'value', json)).not.toThrow();
+  const cases: [unknown, string][] = [
+    [fn, "value: a function can't be serialized"],
+    [{ list: [1, fn] }, 'value.list[1]: a function'],
+    [Schema({ nested: { at: new Date(0) } } as never), 'value.nested.at: an instance of Date'],
+    [{ big: 1n }, 'value.big: a bigint'],
+    [{ s: Symbol('s') }, 'value.s: a symbol'],
+    [Schema({ [Symbol('runtime')]: 1 } as never), 'value[Symbol(runtime)]: a symbol key'],
+  ];
+  for (const [v, message] of cases) expect(() => assertSerializable(v, 'value', json)).toThrow(message);
+  expect(() => assertSerializable({ big: 1n }, 'value', (v) => typeof v === 'bigint')).not.toThrow();
 });

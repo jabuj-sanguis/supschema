@@ -248,6 +248,26 @@ importers:
       '@supschema/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@supschema/model-types':
+        specifier: workspace:*
+        version: link:../model-types
+
+  views:
+    dependencies:
+      '@supschema/codegen-utils':
+        specifier: workspace:*
+        version: link:../codegen-utils
+      '@supschema/common-types':
+        specifier: workspace:*
+        version: link:../common-types
+      '@supschema/core':
+        specifier: workspace:*
+        version: link:../core
+      '@supschema/self-source':
+        specifier: workspace:*
+        version: link:../self-source
+    devDependencies:
       '@supschema/model-types':
         specifier: workspace:*
         version: link:../model-types
