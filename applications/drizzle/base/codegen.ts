@@ -10,6 +10,8 @@ export interface DrizzleSchemaFileOptions {
   dialect?: DrizzleDialect;
   /** Dialect entry point `drizzleSchema` is imported from, `@supschema/drizzle/<dialect>` by default */
   packageName?: string;
+  /** Exports a table by its export's name (default) or by the model's `name`; row types keep the export's name */
+  tableNames?: 'export' | 'model';
 }
 
 const isIdentifier = (name: string) => /^[A-Za-z_$][\w$]*$/.test(name);
@@ -34,16 +36,17 @@ export const generateDrizzleSchemaFile = (
   const modules = Object.entries(sources);
   const namespace = (index: number) => (modules.length === 1 ? 'schemas' : `schemas${index + 1}`);
 
-  /** The candidates by name: [schema, the module's index] */
-  const candidates = new Map<string, [Schema, number]>();
+  /** The candidates by the name passed to drizzleSchema: [schema, the module's index, the export's name] */
+  const candidates = new Map<string, [Schema, number, string]>();
   const seen = new Set<unknown>();
   modules.forEach(([, exports], index) => {
-    for (const [name, value] of Object.entries(exports)) {
+    for (const [exportName, value] of Object.entries(exports)) {
       const enumUsable = value instanceof Enum && dialect === 'postgresql';
       if (!(value instanceof Model || value instanceof ModelRelation || enumUsable) || seen.has(value)) continue;
+      const name = opts.tableNames === 'model' && value instanceof Model ? value.name : exportName;
       if (candidates.has(name)) throw new Error(`Schema ${name} is passed more than once`);
       seen.add(value);
-      candidates.set(name, [value as Schema, index]);
+      candidates.set(name, [value as Schema, index, exportName]);
     }
   });
 
@@ -60,10 +63,12 @@ export const generateDrizzleSchemaFile = (
   if (invalid.length) throw new Error(`Invalid export names: ${invalid.join(', ')}`);
 
   const properties = passed.map(
-    ([name, [, index]]) => `${isIdentifier(name) ? name : JSON.stringify(name)}: ${member(namespace(index), name)}`,
+    ([name, [, index, exportName]]) =>
+      `${isIdentifier(name) ? name : JSON.stringify(name)}: ${member(namespace(index), exportName)}`,
   );
-  const tables = passed.filter(([, [schema]]) => schema instanceof Model).map(([name]) => name);
-  const rowTypes = tables.flatMap((name) => [name, `New${name}`]);
+  // [table, row type]
+  const tables = passed.filter(([, [schema]]) => schema instanceof Model).map(([name, [, , row]]) => [name, row]);
+  const rowTypes = tables.flatMap(([, row]) => [row!, `New${row}`]);
   const twice = rowTypes.filter((name, index) => rowTypes.indexOf(name) !== index);
   if (twice.length) throw new Error(`Row types declared twice: ${twice.join(', ')}`);
 
@@ -78,9 +83,9 @@ export const generateDrizzleSchemaFile = (
     ...properties.map((p) => `  ${p},`),
     '});',
     ...(tables.length ? [''] : []),
-    ...tables.flatMap((name) => [
-      `export type ${name} = typeof ${name}.$inferSelect;`,
-      `export type New${name} = typeof ${name}.$inferInsert;`,
+    ...tables.flatMap(([table, row]) => [
+      `export type ${row} = typeof ${table}.$inferSelect;`,
+      `export type New${row} = typeof ${table}.$inferInsert;`,
     ]),
     '',
   ].join('\n');

@@ -1055,6 +1055,31 @@ export type NewOrder = typeof Order.$inferInsert;
   Order: schemas2.Order,
   OrderCustomer: schemas2.OrderCustomer,
 });`);
+
+  // Tables by the model's name, row types by the export's name
+  const byModel = generateDrizzleSchemaFile({ dialect: 'mysql', tableNames: 'model' }, { './orders.ts': orders });
+  expect(byModel).toContain(`export const {
+  customers,
+  orders,
+  customersRelations,
+  ordersRelations,
+} = drizzleSchema({
+  customers: schemas.Customer,
+  orders: schemas.Order,
+  OrderCustomer: schemas.OrderCustomer,
+});
+
+export type Customer = typeof customers.$inferSelect;
+export type NewCustomer = typeof customers.$inferInsert;
+export type Order = typeof orders.$inferSelect;
+export type NewOrder = typeof orders.$inferInsert;
+`);
+  expect(() =>
+    generateDrizzleSchemaFile(
+      { dialect: 'mysql', tableNames: 'model' },
+      { './a.ts': { A: table('users'), B: table('users') } },
+    ),
+  ).toThrow('Schema users is passed more than once');
 });
 
 it('stripDrizzle removes the column modifiers and the table', () => {
